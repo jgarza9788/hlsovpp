@@ -152,7 +152,15 @@ std::string findIconFile(const std::string& name) {
 }
 
 std::string iconFileFor(const std::string& windowClass) {
+    // The window class is client-controlled, so both the key length and the
+    // number of cached keys (misses included) are bounded: a client cannot grow
+    // the compositor's memory by cycling through app IDs.
+    static constexpr size_t MAX_KEY   = 128;
+    static constexpr size_t MAX_CACHE = 512;
     static std::unordered_map<std::string, std::string> cache;
+
+    if (windowClass.size() > MAX_KEY)
+        return "";
 
     const auto KEY = lower(windowClass);
     if (const auto it = cache.find(KEY); it != cache.end())
@@ -167,6 +175,8 @@ std::string iconFileFor(const std::string& windowClass) {
     if (file.empty() && KEY.find('/') == std::string::npos && !KEY.starts_with("."))
         file = findIconFile(KEY);
 
+    if (cache.size() >= MAX_CACHE)
+        cache.clear();
     cache.emplace(KEY, file);
     return file;
 }
