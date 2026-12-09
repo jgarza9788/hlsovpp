@@ -1,5 +1,6 @@
 #include "Label.hpp"
 #include "Config.hpp"
+#include "IconCache.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -204,11 +205,13 @@ bool iconFileIsSafe(const std::string& path) {
 }
 
 SP<Hyprgraphics::CCairoSurface> loadIcon(const std::string& path, int px) {
-    static std::unordered_map<std::string, SP<Hyprgraphics::CCairoSurface>> cache;
+    // Bounded: at most 64 icons and 8 MiB of decoded pixels; failed loads are cached too,
+    // as cheap negative entries, so a broken icon isn't re-decoded on every frame.
+    static IconCache::Lru<SP<Hyprgraphics::CCairoSurface>> cache(64, 8u * 1024 * 1024);
 
     const auto KEY = path + "@" + std::to_string(px);
-    if (const auto it = cache.find(KEY); it != cache.end())
-        return it->second;
+    if (auto hit = cache.get(KEY))
+        return *hit;
 
     SP<Hyprgraphics::CCairoSurface> surface;
     if (iconFileIsSafe(path)) {
@@ -217,7 +220,7 @@ SP<Hyprgraphics::CCairoSurface> loadIcon(const std::string& path, int px) {
             surface = image.cairoSurface();
     }
 
-    cache.emplace(KEY, surface);
+    cache.put(KEY, surface, surface ? sc<size_t>(px) * sc<size_t>(px) * 4 : 0);
     return surface;
 }
 

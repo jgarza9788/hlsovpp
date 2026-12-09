@@ -27,11 +27,16 @@ clean:
 # keeps a failing test failing.
 test: SHELL := /bin/bash
 test: .SHELLFLAGS := -o pipefail -c
-test: .build/motion_test
+test: .build/motion_test .build/icon_cache_test
 	@.build/motion_test | grep -v '^PASS'
+	@.build/icon_cache_test | grep -v '^PASS'
 	@node tests/model.test.js | grep -v '^PASS'
 	@bash tests/setup.test.sh | grep -v '^PASS'
 
 .build/motion_test: Motion.cpp Motion.hpp tests/motion_test.cpp
 	@mkdir -p .build
 	$(CXX) -std=c++23 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all Motion.cpp tests/motion_test.cpp -o $@
+
+.build/icon_cache_test: IconCache.hpp tests/icon_cache_test.cpp
+	@mkdir -p .build
+	$(CXX) -std=c++23 -O1 -g -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all tests/icon_cache_test.cpp -o $@
